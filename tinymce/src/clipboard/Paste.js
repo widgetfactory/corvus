@@ -209,8 +209,8 @@ function insertData(editor, content, skip_undo) {
     // reset validate setting
     editor.settings.validate = true;
 
-    // insert content
-    editor.execCommand('mceInsertContent', false, content);
+    // flag as paste so lists merge into a target list
+    editor.execCommand('mceInsertContent', false, { content: content, paste: true });
 
     // reset validate
     editor.settings.validate = validate;

@@ -78,13 +78,30 @@ var setup = function (editor) {
             if (content) {
                 e.preventDefault();
 
+                // Alt (Option) or Ctrl copies instead of moving
+                var copy = e.altKey || e.ctrlKey;
+
                 // FF 45 doesn't paint a caret when dragging in text in due to focus call by execCommand
                 Delay.setEditorTimeout(editor, function () {
                     editor.undoManager.add();
 
-                    if (internal) {
+                    if (internal && !copy) {
+                        // the list item the dragged content starts in
+                        var dragItem = editor.dom.getParent(editor.selection.getStart(), 'li');
+
                         editor.execCommand('Delete', false, null, { skip_undo: true });
                         editor.selection.getRng().deleteContents();
+
+                        // remove a list item emptied by the move, and its list if now empty
+                        if (dragItem && dragItem.parentNode && editor.dom.isEmpty(dragItem) && !dragItem.contains(rng.startContainer)) {
+                            var dragList = dragItem.parentNode;
+
+                            editor.dom.remove(dragItem);
+
+                            if (editor.dom.isEmpty(dragList)) {
+                                editor.dom.remove(dragList);
+                            }
+                        }
                     }
 
                     setFocusedRange(editor, rng);
