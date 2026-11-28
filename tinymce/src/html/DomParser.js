@@ -158,6 +158,7 @@
      * @method parse
      * @param {String} html Html string to sax parse.
      * @param {Object} args Optional args object that gets passed to all filter functions.
+     * Set args.stored only for html the editor produced itself, it keeps stored data-mce-on* attributes.
      * @return {tinymce.html.Node} Root node containing the tree.
      */
     self.parse = function (html, args) {
@@ -429,9 +430,10 @@
        * @param {String} html     - The raw HTML to parse.
        * @param {String} rootName - Tag to use as the fragment root (e.g. 'table', 'tr').
        * @param {String} format   - Either 'html' or 'xhtml', which picks the parsing MIME type.
+       * @param {Boolean} stored  - Html came from an earlier store pass, so stored event attributes are kept.
        * @return {Element}        - The sanitized DOM element (body or its firstChild).
        */
-      function parseAndSanitizeWithContext(html, rootName, format) {
+      function parseAndSanitizeWithContext(html, rootName, format, stored) {
         var mimeType = format === 'xhtml' ? 'application/xhtml+xml' : 'text/html';
         var specialElements = schema.getSpecialElements();
 
@@ -454,7 +456,7 @@
 
         var body = nativeParser.parseFromString(makeWrap(), mimeType).body;
 
-        body = Sanitizer.sanitize(body, mimeType);
+        body = Sanitizer.sanitize(body, mimeType, stored);
 
         // the sanitizer may have removed the wrapper, so fall back to the empty body
         return isSpecialRoot ? (body.firstChild || body) : body;
@@ -623,7 +625,7 @@
 
       var rootName = (args.context || settings.root_name).toLowerCase();
 
-      var element = parseAndSanitizeWithContext(html, rootName, args.format);
+      var element = parseAndSanitizeWithContext(html, rootName, args.format, args.stored === true);
 
       TransparentElements.updateChildren(schema, element);
 

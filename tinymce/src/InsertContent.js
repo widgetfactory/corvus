@@ -44,7 +44,8 @@
       if (!node || (node === node2 && node.nodeName === 'BR')) { ///
         editor.dom.setHTML(parentNode, value);
       } else {
-        editor.selection.setContent(value);
+        // value was already through a store pass in insertHtmlAtCaret
+        editor.selection.setContent(value, { format: 'html', stored: true });
       }
     }
   };
@@ -307,9 +308,11 @@
     parentNode = selection.getNode();
 
     // Parse the fragment within the context of the parent node
+    // value was sanitized by the onBeforeSetContent pass above, so keep its stored event attributes
     var parserArgs = {
       context: parentNode.nodeName.toLowerCase(),
-      data: details.data
+      data: details.data,
+      stored: true
     };
 
     fragment = parser.parse(value, parserArgs);
@@ -370,7 +373,8 @@
 
       // Get the outer/inner HTML depending on if we are in the root and parser and serialize that
       value = parentNode === rootNode ? rootNode.innerHTML : dom.getOuterHTML(parentNode);
-      var root = parser.parse(value);
+      // editor content, so keep its stored event attributes
+      var root = parser.parse(value, { stored: true });
 
       var markerNodes = findMarkerNode(root);
 

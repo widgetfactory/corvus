@@ -58,11 +58,15 @@ import DOMPurify from "dompurify";
          */
         self.mode = null;
 
+        // true while sanitizing html the editor stored itself, see sanitize()
+        var stored = false;
+
         /**
          * Moves event attributes between their live and stored names.
          *
          * A stored attribute arriving from outside is always dropped, as only the editor can
          * produce one, so a forged or stale value can never become a handler on the way out.
+         * Media placeholder attributes (data-mce-object, data-mce-html, data-mce-p-*) are dropped too.
          *
          * @param {Element} node Element to process.
          */
@@ -71,29 +75,58 @@ import DOMPurify from "dompurify";
                 return;
             }
 
-            var attrs = node.attributes, i, name, tag = node.tagName.toLowerCase();
+            var tag = node.tagName.toLowerCase(), allow = settings.allow_event_attributes, live = [];
 
-            for (i = attrs.length - 1; i >= 0; i--) {
-                name = attrs[i].name.toLowerCase();
+            // stored attributes first, so the result does not depend on attribute order
+            Array.prototype.slice.call(node.attributes).forEach(function (attr) {
+                var name = attr.name.toLowerCase(), value = attr.value, event;
 
-                if (name.indexOf('data-mce-on') === 0) {
-                    if (self.mode === 'restore' && settings.allow_event_attributes) {
-                        node.setAttribute(name.substr(9), attrs[i].value);
-                    }
-
-                    node.removeAttribute(name);
-
-                    continue;
+                if (name.indexOf('on') === 0) {
+                    live.push(attr);
+                    return;
                 }
 
-                if (self.mode === 'store' && name.indexOf('on') === 0) {
-                    if (settings.allow_event_attributes && schema.isValid(tag, name)) {
-                        node.setAttribute('data-mce-' + name, attrs[i].value);
+                // media placeholders are only created by parser filters, so incoming ones are forged
+                if (/^data-mce-(object$|html$|p-)/.test(name)) {
+                    if (self.mode === 'store' && !(stored && (allow || name.indexOf('data-mce-p-on') !== 0))) {
+                        node.removeAttribute(attr.name);
                     }
 
-                    node.removeAttribute(name);
+                    return;
                 }
+
+                if (name.indexOf('data-mce-on') !== 0) {
+                    return;
+                }
+
+                event = name.substr(9);
+
+                // editor produced html from an earlier store pass keeps its stored attributes
+                if (self.mode === 'store' && stored && allow && schema.isValid(tag, event)) {
+                    return;
+                }
+
+                node.removeAttribute(attr.name);
+
+                // a live attribute of the same name wins, as the stored one can only have come from outside
+                if (self.mode === 'restore' && allow && !node.hasAttribute(event)) {
+                    node.setAttribute(event, value);
+                }
+            });
+
+            if (self.mode !== 'store') {
+                return;
             }
+
+            live.forEach(function (attr) {
+                var name = attr.name.toLowerCase(), value = attr.value;
+
+                node.removeAttribute(attr.name);
+
+                if (allow && schema.isValid(tag, name)) {
+                    node.setAttribute('data-mce-' + name, value);
+                }
+            });
         }
 
         function isBooleanAttribute(name) {
@@ -477,9 +510,20 @@ import DOMPurify from "dompurify";
          * Sanitizes a DOM tree or HTML fragment.
          * @param {Element} body - Root element to sanitize.
          * @param {string}  mimeType - MIME type hint (unused).
+         * @param {Boolean} isStored - Html came from an earlier store pass, never set for outside html.
          * @returns {Element} The sanitized root element.
          */
-        this.sanitize = function (body, mimeType) {
+        this.sanitize = function (body, mimeType, isStored) {
+            stored = !!isStored;
+
+            try {
+                return sanitize(body, mimeType);
+            } finally {
+                stored = false;
+            }
+        };
+
+        function sanitize(body, mimeType) {
             if (settings.sanitize_html !== false) {
                 return purify(body, mimeType);
             }
@@ -500,6 +544,6 @@ import DOMPurify from "dompurify";
             }
 
             return body;
-        };
+        }
     };
 })(tinymce);

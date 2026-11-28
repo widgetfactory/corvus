@@ -54,6 +54,18 @@
      *
      * Example of what happens: <body>text</body> becomes <body>text<br><br></body>
      */
+    function removePlaceholderAttributes(rootNode) {
+      for (var node = rootNode; node; node = node.walk()) {
+        var attrs = node.attributes, i = attrs ? attrs.length : 0;
+
+        while (i--) {
+          if (/^data-mce-(object$|html$|value$|p-)/.test(attrs[i].name)) {
+            node.attr(attrs[i].name, null);
+          }
+        }
+      }
+    }
+
     function trimTrailingBr(rootNode) {
       var brNode1, brNode2;
 
@@ -436,6 +448,9 @@
         // Parse HTML
         rootNode = htmlParser.parse(tinymce.trim(args.getInner ? clonedNode.innerHTML : dom.getOuterHTML(clonedNode)), args);
         trimTrailingBr(rootNode);
+
+        // placeholder attributes no plugin filter converted must not leave the editor, data-mce-code is unwrapped later on PostProcess
+        removePlaceholderAttributes(rootNode);
 
         // Serialize HTML
         htmlSerializer = new tinymce.html.Serializer(settings, schema);
